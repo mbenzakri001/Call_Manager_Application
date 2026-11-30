@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('notification MWI avec détail : nouveaux / anciens', () {
     const body = 'Messages-Waiting: yes\r\n'
-        'Message-Account: sip:1003@192.168.55.12\r\n'
+        'Message-Account: sip:1003@192.168.51.205\r\n'
         'Voice-Message: 2/1 (0/0)\r\n';
     final c = parseMessageSummary(body)!;
     expect(c.newMessages, 2);

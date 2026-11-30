@@ -6,6 +6,7 @@ import '../config/sip_config.dart';
 import '../core/call_decision.dart';
 import '../core/call_decision_engine.dart';
 import '../core/call_rules.dart';
+import '../core/callback_list.dart';
 import '../core/chat.dart';
 import '../core/decision_log.dart';
 import '../core/demo_repositories.dart';
@@ -174,8 +175,10 @@ class SipService extends ChangeNotifier
 
   /// Conversations triées : la plus récente en premier.
   List<String> get conversationPeers => conversations.keys.toList()
-    ..sort((a, b) =>
-        conversations[b]!.last.time.compareTo(conversations[a]!.last.time));
+    ..sort(
+      (a, b) =>
+          conversations[b]!.last.time.compareTo(conversations[a]!.last.time),
+    );
 
   void _addMessage(ChatMessage m) {
     conversations.putIfAbsent(m.peer, () => []).add(m);
@@ -205,8 +208,7 @@ class SipService extends ChangeNotifier
       return;
     }
     debugPrint('MESSAGE -> $to : $body');
-    final sending =
-        _helper.sendMessage('sip:$to@${SipConfig.serverIp}', body);
+    final sending = _helper.sendMessage('sip:$to@${SipConfig.serverIp}', body);
     sending.on(EventSucceeded(), (EventSucceeded _) {
       message.status = MessageStatus.sent;
       notifyListeners();
@@ -220,8 +222,36 @@ class SipService extends ChangeNotifier
 
   void clearHistory() {
     history.clear();
+    _callbacksHandled.clear();
     notifyListeners();
   }
+
+  // À rappeler ----------------------------------------------------------------
+
+  /// Numéro normalisé -> heure à laquelle on l'a rappelé ou ignoré.
+  final Map<String, DateTime> _callbacksHandled = {};
+
+  /// Contacts refusés (rendez-vous, Ne pas déranger) pas encore rappelés.
+  List<CallbackItem> get callbacks =>
+      pendingCallbacks(history, _callbacksHandled);
+
+  /// Faut-il afficher la liste ? Seulement une fois redevenu disponible.
+  bool get showCallbacks =>
+      !inMeeting && !doNotDisturbOn && callbacks.isNotEmpty;
+
+  void _markCallbackHandled(String number) {
+    _callbacksHandled[normalizePhone(number)] = DateTime.now();
+    notifyListeners();
+  }
+
+  /// Rappelle l'appelant et le retire de la liste.
+  Future<void> callBack(String number) async {
+    _markCallbackHandled(number);
+    await call(normalizePhone(number));
+  }
+
+  /// Retire l'appelant de la liste sans le rappeler.
+  void dismissCallback(String number) => _markCallbackHandled(number);
 
   DecisionLogEntry _log(String number, CallDecision decision, CallRule rule) {
     final entry = DecisionLogEntry(
@@ -400,8 +430,11 @@ class SipService extends ChangeNotifier
   /// Demande à Asterisk de prévenir l'app des nouveaux messages vocaux.
   void _subscribeVoicemail() {
     _voicemailSubscribed = true;
-    _helper.subscribe(SipConfig.sipUri, 'message-summary',
-        'application/simple-message-summary');
+    _helper.subscribe(
+      SipConfig.sipUri,
+      'message-summary',
+      'application/simple-message-summary',
+    );
   }
 
   /// Appelle la messagerie pour écouter ses messages.
@@ -465,13 +498,15 @@ class SipService extends ChangeNotifier
     // Un numéro en liste noire ne peut pas non plus écrire.
     if (isBlocked(peer)) return;
 
-    _addMessage(ChatMessage(
-      peer: peer,
-      text: text,
-      time: DateTime.now(),
-      incoming: true,
-      status: MessageStatus.received,
-    ));
+    _addMessage(
+      ChatMessage(
+        peer: peer,
+        text: text,
+        time: DateTime.now(),
+        incoming: true,
+        status: MessageStatus.received,
+      ),
+    );
   }
 
   @override

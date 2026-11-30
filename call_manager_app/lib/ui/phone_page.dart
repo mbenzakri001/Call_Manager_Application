@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:sip_ua/sip_ua.dart';
 
 import '../config/sip_config.dart';
+import '../core/call_decision.dart';
+import '../core/callback_list.dart';
 import '../core/voicemail.dart';
 import '../sip/sip_service.dart';
 
@@ -43,6 +45,11 @@ class _PhonePageState extends State<PhonePage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: ConnectionCard(sip: sip),
             ),
+          if (sip.showCallbacks)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: CallbackCard(sip: sip),
+            ),
           // Le clavier rétrécit si l'écran manque de place (grande police,
           // bandeau de connexion affiché…) au lieu de déborder.
           Expanded(
@@ -65,8 +72,9 @@ class _PhonePageState extends State<PhonePage> {
                       child: contactName == null
                           ? switch (_number) {
                               '600' => const Text("Test d'écho"),
-                              voicemailNumber =>
-                                const Text('Messagerie vocale'),
+                              voicemailNumber => const Text(
+                                'Messagerie vocale',
+                              ),
                               _ => null,
                             }
                           : Text(
@@ -96,8 +104,9 @@ class _PhonePageState extends State<PhonePage> {
                           width: 88,
                           child: IconButton(
                             tooltip: 'Messagerie vocale',
-                            onPressed:
-                                sip.isRegistered ? sip.callVoicemail : null,
+                            onPressed: sip.isRegistered
+                                ? sip.callVoicemail
+                                : null,
                             icon: Badge(
                               isLabelVisible: sip.voicemail.newMessages > 0,
                               label: Text('${sip.voicemail.newMessages}'),
@@ -201,6 +210,84 @@ class ConnectionCard extends StatelessWidget {
           '${SipConfig.displayName} · ${SipConfig.user} · ${SipConfig.serverIp}'
           '${sip.lastError != null && !sip.isRegistered ? '\n${sip.lastError}' : ''}',
         ),
+      ),
+    );
+  }
+}
+
+/// Carte « À rappeler » : contacts refusés pendant le rendez-vous ou en
+/// Ne pas déranger, affichée une fois redevenu disponible.
+class CallbackCard extends StatelessWidget {
+  const CallbackCard({super.key, required this.sip});
+  final SipService sip;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = sip.callbacks;
+    return Card(
+      color: Colors.blue.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.phone_callback, color: Colors.blue),
+                  const SizedBox(width: 8),
+                  Text(
+                    'À rappeler (${items.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+            // Au plus 3 lignes pour laisser la place au clavier.
+            for (final item in items.take(3))
+              _CallbackTile(sip: sip, item: item),
+            if (items.length > 3)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text('… et ${items.length - 3} autre(s)'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CallbackTile extends StatelessWidget {
+  const _CallbackTile({required this.sip, required this.item});
+  final SipService sip;
+  final CallbackItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final calls = item.missedCount > 1 ? '${item.missedCount} appels · ' : '';
+    return ListTile(
+      dense: true,
+      title: Text(item.displayName),
+      subtitle: Text('$calls${item.reason} · ${formatHour(item.lastTime)}'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Rappeler',
+            color: Colors.green,
+            onPressed: sip.isRegistered
+                ? () => sip.callBack(item.callerNumber)
+                : null,
+            icon: const Icon(Icons.call),
+          ),
+          IconButton(
+            tooltip: 'Retirer de la liste',
+            onPressed: () => sip.dismissCallback(item.callerNumber),
+            icon: const Icon(Icons.close),
+          ),
+        ],
       ),
     );
   }

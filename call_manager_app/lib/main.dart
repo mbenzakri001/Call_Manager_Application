@@ -84,6 +84,10 @@ class _HomePageState extends State<HomePage> {
         final inCall = _sip.currentCall != null;
         if (_tab == _historyTab) _seenDecisions = _sip.history.length;
         final unseen = _sip.history.length - _seenDecisions;
+        // Badge Téléphone : messages vocaux + appelants à rappeler.
+        final phoneBadge =
+            _sip.voicemail.newMessages +
+            (_sip.showCallbacks ? _sip.callbacks.length : 0);
 
         return Scaffold(
           appBar: AppBar(
@@ -134,10 +138,10 @@ class _HomePageState extends State<HomePage> {
                   onDestinationSelected: (i) => setState(() => _tab = i),
                   destinations: [
                     NavigationDestination(
-                      // Badge : messages vocaux non écoutés.
+                      // Badge : messages vocaux non écoutés + à rappeler.
                       icon: Badge(
-                        isLabelVisible: _sip.voicemail.newMessages > 0,
-                        label: Text('${_sip.voicemail.newMessages}'),
+                        isLabelVisible: phoneBadge > 0,
+                        label: Text('$phoneBadge'),
                         child: const Icon(Icons.phone_outlined),
                       ),
                       selectedIcon: const Icon(Icons.phone),
