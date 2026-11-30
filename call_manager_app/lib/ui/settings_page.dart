@@ -28,7 +28,11 @@ class SettingsPage extends StatelessWidget {
               'Refuse les appels (480), sauf favoris et appels répétés',
             ),
             value: sip.doNotDisturbOn,
-            onChanged: (on) => sip.doNotDisturbOn = on,
+            onChanged: (on) {
+              sip.doNotDisturbOn = on;
+              // De retour : on montre tout de suite qui a appelé entre-temps.
+              if (!on && sip.showCallbacks) showCallbacksSheet(context, sip);
+            },
           ),
         ),
         const SizedBox(height: 24),

@@ -1,5 +1,6 @@
 import 'package:call_manager/core/call_decision.dart';
 import 'package:call_manager/core/call_decision_engine.dart';
+import 'package:call_manager/core/call_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Situation de test : 1001 (Client A) et 1004 (Chef) sont des contacts,
@@ -66,9 +67,10 @@ void main() {
   }
 
   void inMeeting() => calendar.rdv = Appointment(
-      title: 'Réunion',
-      start: now.subtract(const Duration(minutes: 30)),
-      end: now.add(const Duration(minutes: 30)));
+    title: 'Réunion',
+    start: now.subtract(const Duration(minutes: 30)),
+    end: now.add(const Duration(minutes: 30)),
+  );
 
   group('Liste noire', () {
     test('un numéro bloqué est refusé (603)', () async {
@@ -95,9 +97,11 @@ void main() {
       expect((d as RejectDoNotDisturb).message, contains('Client'));
     });
 
-    test('un inconnu est aussi refusé (480)', () async {
+    test('un inconnu est refusé par la règle Numéro inconnu (603)', () async {
       settings.dnd = true;
-      expect((await call('1002')).$1, isA<RejectDoNotDisturb>());
+      final (d, rule) = await call('1002');
+      expect(d, isA<RejectUnknown>());
+      expect(rule, 'Numéro inconnu');
     });
   });
 
@@ -124,15 +128,17 @@ void main() {
   });
 
   group('Appel répété', () {
-    test('un contact qui rappelle en moins de 30 s sonne en rendez-vous',
-        () async {
-      inMeeting();
-      expect((await call('1001')).$1, isA<RejectBusy>()); // 1er appel
-      history.calls.add(('1001', now.subtract(const Duration(seconds: 20))));
-      final (d, rule) = await call('1001'); // 2e appel
-      expect(d, isA<LetRing>());
-      expect(rule, 'Appel répété');
-    });
+    test(
+      'un contact qui rappelle en moins de 30 s sonne en rendez-vous',
+      () async {
+        inMeeting();
+        expect((await call('1001')).$1, isA<RejectBusy>()); // 1er appel
+        history.calls.add(('1001', now.subtract(const Duration(seconds: 20))));
+        final (d, rule) = await call('1001'); // 2e appel
+        expect(d, isA<LetRing>());
+        expect(rule, 'Appel répété');
+      },
+    );
 
     test('passe aussi le Ne pas déranger', () async {
       settings.dnd = true;
@@ -149,15 +155,48 @@ void main() {
     test('ne s\'applique pas aux inconnus', () async {
       inMeeting();
       history.calls.add(('1002', now.subtract(const Duration(seconds: 20))));
-      expect((await call('1002')).$1, isA<RejectBusy>());
+      expect((await call('1002')).$1, isA<RejectUnknown>());
     });
   });
 
-  test('Sans les nouvelles sources, le moteur se comporte comme avant',
-      () async {
-    final old = CallDecisionEngine(
-        contacts: _Contacts(), calendar: calendar, clock: () => now);
-    expect(await old.decide('1001', ResponseMode.sms), isA<LetRing>());
-    expect(await old.decide('1002', ResponseMode.sms), isA<LetRing>());
+  test(
+    'Sans les nouvelles sources, le moteur se comporte comme avant',
+    () async {
+      final old = CallDecisionEngine(
+        contacts: _Contacts(),
+        calendar: calendar,
+        clock: () => now,
+      );
+      expect(await old.decide('1001', ResponseMode.sms), isA<LetRing>());
+      expect(await old.decide('1002', ResponseMode.sms), isA<RejectUnknown>());
+    },
+  );
+
+  group('Numéro inconnu', () {
+    test('disponible -> refus 603 + demande de SMS', () async {
+      final (d, rule) = await call('1002');
+      expect(d, isA<RejectUnknown>());
+      expect(rule, 'Numéro inconnu');
+    });
+
+    test('en rendez-vous -> l\'inconnu ne voit pas l\'heure de fin', () async {
+      inMeeting();
+      final d = (await call('1002')).$1;
+      expect(d, isA<RejectUnknown>());
+      expect((d as RejectUnknown).message, isNot(contains('rendez-vous')));
+    });
+
+    test('bloqué -> la liste noire passe avant', () async {
+      lists.blocked.add('1002');
+      expect((await call('1002')).$1, isA<RejectBlocked>());
+    });
+
+    test('règle désactivée -> un inconnu sonne de nouveau', () async {
+      engine.rules = [
+        for (final r in defaultRules)
+          if (r is! UnknownCallerRule) r,
+      ];
+      expect((await call('1002')).$1, isA<LetRing>());
+    });
   });
 }

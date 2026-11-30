@@ -130,6 +130,25 @@ class UrgentRepeatCallRule extends CallRule {
       : null;
 }
 
+/// Numéro absent des contacts : refus (603) + SMS demandant qui appelle.
+/// Placée avant "Ne pas déranger" et "En rendez-vous" : un inconnu ne
+/// découvre jamais l'agenda de l'utilisateur.
+class UnknownCallerRule extends CallRule {
+  const UnknownCallerRule();
+
+  @override
+  String get name => 'Numéro inconnu';
+
+  @override
+  String get description =>
+      'Numéro absent des contacts → refus (603) + SMS demandant qui appelle';
+
+  @override
+  CallDecision? evaluate(CallContext call) => call.isKnownContact
+      ? null
+      : RejectUnknown(call.callerNumber, Messages.unknownCaller());
+}
+
 /// Mode "Ne pas déranger" : refus (480) avec un message.
 class DoNotDisturbRule extends CallRule {
   const DoNotDisturbRule();
@@ -201,6 +220,7 @@ const List<CallRule> defaultRules = [
   BlockedCallerRule(),
   FavoriteRule(),
   UrgentRepeatCallRule(),
+  UnknownCallerRule(),
   DoNotDisturbRule(),
   BusyInMeetingRule(),
   DefaultRingRule(),

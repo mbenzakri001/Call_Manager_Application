@@ -218,8 +218,20 @@ class ConnectionCard extends StatelessWidget {
 /// Carte « À rappeler » : contacts refusés pendant le rendez-vous ou en
 /// Ne pas déranger, affichée une fois redevenu disponible.
 class CallbackCard extends StatelessWidget {
-  const CallbackCard({super.key, required this.sip});
+  const CallbackCard({
+    super.key,
+    required this.sip,
+    this.maxItems = 3,
+    this.onCallBack,
+  });
   final SipService sip;
+
+  /// Nombre de lignes affichées (3 dans l'onglet Téléphone, pour laisser la
+  /// place au clavier).
+  final int maxItems;
+
+  /// Appelé juste avant de rappeler (ex : fermer la fenêtre de la liste).
+  final VoidCallback? onCallBack;
 
   @override
   Widget build(BuildContext context) {
@@ -244,13 +256,12 @@ class CallbackCard extends StatelessWidget {
                 ],
               ),
             ),
-            // Au plus 3 lignes pour laisser la place au clavier.
-            for (final item in items.take(3))
-              _CallbackTile(sip: sip, item: item),
-            if (items.length > 3)
+            for (final item in items.take(maxItems))
+              _CallbackTile(sip: sip, item: item, onCallBack: onCallBack),
+            if (items.length > maxItems)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text('… et ${items.length - 3} autre(s)'),
+                child: Text('… et ${items.length - maxItems} autre(s)'),
               ),
           ],
         ),
@@ -260,9 +271,10 @@ class CallbackCard extends StatelessWidget {
 }
 
 class _CallbackTile extends StatelessWidget {
-  const _CallbackTile({required this.sip, required this.item});
+  const _CallbackTile({required this.sip, required this.item, this.onCallBack});
   final SipService sip;
   final CallbackItem item;
+  final VoidCallback? onCallBack;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +290,10 @@ class _CallbackTile extends StatelessWidget {
             tooltip: 'Rappeler',
             color: Colors.green,
             onPressed: sip.isRegistered
-                ? () => sip.callBack(item.callerNumber)
+                ? () {
+                    onCallBack?.call();
+                    sip.callBack(item.callerNumber);
+                  }
                 : null,
             icon: const Icon(Icons.call),
           ),
@@ -291,4 +306,48 @@ class _CallbackTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ouvre la liste « À rappeler » en bas de l'écran (ex : juste après avoir
+/// désactivé Ne pas déranger). Se ferme seule quand la liste est vide.
+Future<void> showCallbacksSheet(BuildContext context, SipService sip) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) => ListenableBuilder(
+      listenable: sip,
+      builder: (_, _) {
+        if (!sip.showCallbacks) {
+          // Tout a été rappelé ou retiré : on ferme après ce rendu.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (sheetContext.mounted) Navigator.of(sheetContext).maybePop();
+          });
+          return const SizedBox.shrink();
+        }
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Pendant votre absence, ces personnes ont appelé :',
+                  ),
+                ),
+                CallbackCard(
+                  sip: sip,
+                  maxItems: 1000,
+                  // L'écran d'appel remplace les onglets : on ferme la liste.
+                  onCallBack: () => Navigator.of(sheetContext).pop(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

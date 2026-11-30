@@ -24,6 +24,13 @@ class LetRing extends CallDecision {
   final String contactName;
 }
 
+/// Numéro absent des contacts : refus, et on demande à l'appelant de se
+/// présenter par SMS.
+class RejectUnknown extends CallDecision {
+  const RejectUnknown(super.callerNumber, this.message);
+  final String message;
+}
+
 /// Contact connu mais en rendez-vous : on refuse en indiquant l'heure de fin.
 class RejectBusy extends CallDecision {
   const RejectBusy(
@@ -62,6 +69,11 @@ String formatHour(DateTime t) =>
 
 /// Textes envoyés à l'appelant.
 class Messages {
+  static String unknownCaller() =>
+      "Bonjour, je ne connais pas votre numéro et je ne prends donc pas "
+      "votre appel. Merci de me laisser un SMS en précisant qui vous êtes "
+      "et l'objet de votre appel.";
+
   static String busy(String contactName, DateTime until) {
     final firstName = contactName.trim().split(RegExp(r'\s+')).first;
     final hello = firstName.isEmpty ? 'Bonjour' : 'Bonjour $firstName';
