@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sip_ua/sip_ua.dart';
 
 import '../sip/sip_service.dart';
+import 'quick_reply_sheet.dart';
 
 /// Écran plein affiché pendant un appel (entrant ou sortant).
 class CallView extends StatefulWidget {
@@ -22,6 +23,17 @@ class _CallViewState extends State<CallView> {
   void _press(String key) {
     widget.sip.sendDtmf(key);
     setState(() => _typed += key);
+  }
+
+  /// Refuse l'appel en envoyant une réponse rapide (SMS) à l'appelant.
+  Future<void> _rejectWithMessage() async {
+    final sip = widget.sip;
+    // On garde le numéro AVANT de raccrocher : après, currentCall vaut null.
+    final number = sip.currentCall?.remote_identity ?? '';
+    final text = await showQuickReplies(context);
+    if (text == null || text.isEmpty) return; // l'utilisateur a annulé
+    if (sip.isRinging) sip.hangup(statusCode: 486); // Busy Here
+    sip.sendText(number, text);
   }
 
   @override
@@ -87,6 +99,12 @@ class _CallViewState extends State<CallView> {
                     // 486 Busy Here : l'appelant tombe sur la messagerie
                     // vocale (603 est réservé à la liste noire).
                     onPressed: () => sip.hangup(statusCode: 486),
+                  ),
+                  _RoundButton(
+                    color: Colors.blueGrey,
+                    icon: Icons.message,
+                    label: 'Message',
+                    onPressed: _rejectWithMessage,
                   ),
                   _RoundButton(
                     color: Colors.green,
