@@ -30,9 +30,12 @@ class _CallViewState extends State<CallView> {
     final call = sip.currentCall!;
     final theme = Theme.of(context);
     final incoming = call.direction == Direction.incoming;
-    final name = call.remote_display_name ?? '';
     final number = call.remote_identity ?? '';
-
+    // Nom affiché : celui de NOS contacts, pas le nom envoyé par l'appelant.
+    // Appel entrant d'un numéro absent des contacts -> "Contact inconnu".
+    final contactName = sip.contactNameFor(number);
+    final name = contactName ??
+        (incoming ? 'Contact inconnu' : (call.remote_display_name ?? ''));
     final status = sip.isRinging
         ? 'Appel entrant…'
         : switch (sip.callState) {
@@ -58,8 +61,7 @@ class _CallViewState extends State<CallView> {
               CircleAvatar(
                 radius: 48,
                 child: Text(
-                  (name.isNotEmpty ? name : number).characters.firstOrNull ??
-                      '?',
+                  contactName?.characters.firstOrNull ?? '?',
                   style: theme.textTheme.headlineLarge,
                 ),
               ),
