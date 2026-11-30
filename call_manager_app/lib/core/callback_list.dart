@@ -62,9 +62,8 @@ List<CallbackItem> pendingCallbacks(
       // Il a fini par joindre l'utilisateur : plus besoin de rappeler.
       case LetRing():
         pending.remove(key);
-      // Numéro bloqué : on ne le rappelle pas. Inconnu : il doit d'abord
-      // se présenter par SMS.
-      case RejectBlocked() || RejectUnknown():
+      // Numéro bloqué : on ne le rappelle pas.
+      case RejectBlocked():
         break;
     }
   }

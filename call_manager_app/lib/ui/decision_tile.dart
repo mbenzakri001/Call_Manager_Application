@@ -9,7 +9,6 @@ import '../core/decision_log.dart';
       LetRing() => (icon: Icons.ring_volume, color: Colors.green),
       RejectBusy() => (icon: Icons.event_busy, color: Colors.orange),
       RejectBlocked() => (icon: Icons.block, color: Colors.red),
-      RejectUnknown() => (icon: Icons.person_off, color: Colors.blueGrey),
       RejectDoNotDisturb() => (
         icon: Icons.do_not_disturb_on,
         color: Colors.deepPurple,

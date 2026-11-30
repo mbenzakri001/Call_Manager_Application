@@ -26,7 +26,6 @@ class DecisionLogEntry {
     RejectBusy(:final contactName) =>
       contactName == callerNumber ? null : contactName,
     RejectBlocked(:final contactName) => contactName,
-    RejectUnknown() => null,
     RejectDoNotDisturb(:final contactName) => contactName,
   };
 }
@@ -36,7 +35,6 @@ int? sipRejectCode(CallDecision decision) => switch (decision) {
   LetRing() => null,
   RejectBusy() => 486, // Busy Here
   RejectBlocked() => 603, // Decline
-  RejectUnknown() => 603, // Decline
   RejectDoNotDisturb() => 480, // Temporarily Unavailable
 };
 
@@ -46,7 +44,6 @@ String decisionSummary(CallDecision decision) => switch (decision) {
   RejectBusy(:final appointment) =>
     "Refusé : en rendez-vous jusqu'à ${formatHour(appointment.end)}",
   RejectBlocked() => 'Refusé : numéro bloqué',
-  RejectUnknown() => 'Refusé : numéro inconnu',
   RejectDoNotDisturb() => 'Refusé : ne pas déranger',
 };
 
@@ -55,6 +52,5 @@ String? callerMessage(CallDecision decision) => switch (decision) {
   LetRing() => null,
   RejectBusy(:final message) => message,
   RejectBlocked() => null,
-  RejectUnknown(:final message) => message,
   RejectDoNotDisturb(:final message) => message,
 };
