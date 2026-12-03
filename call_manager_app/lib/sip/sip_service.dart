@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:sip_ua/sip_ua.dart';
 
+import '../calendar/google_calendar_sync.dart';
 import '../config/sip_config.dart';
 import '../core/call_decision.dart';
 import '../core/call_decision_engine.dart';
@@ -115,6 +116,15 @@ class SipService extends ChangeNotifier
   Appointment? get currentAppointment => calendar.appointmentAt(DateTime.now());
 
   bool get inMeeting => currentAppointment != null;
+
+  /// Rendez-vous lus dans Google Calendar (si l'utilisateur a donné l'accès),
+  /// fusionnés dans [calendar] : ils déclenchent le filtrage comme les autres.
+  late final GoogleCalendarSync googleCalendar = GoogleCalendarSync(
+    onAppointments: (list) {
+      calendar.replaceGoogleAppointments(list);
+      notifyListeners();
+    },
+  )..addListener(notifyListeners);
 
   void addAppointment(Appointment appointment) {
     calendar.add(appointment);
@@ -528,6 +538,7 @@ class SipService extends ChangeNotifier
   void dispose() {
     stop();
     _closeMicrophone();
+    googleCalendar.dispose();
     super.dispose();
   }
 }

@@ -56,6 +56,8 @@ class _HomePageState extends State<HomePage> {
     // décroché ou au premier appel sortant.
     _sip.addListener(_closeScreensOnIncomingCall);
     _sip.start();
+    // Reprend la synchro Google Calendar si l'accès a déjà été donné.
+    _sip.googleCalendar.start();
   }
 
   bool _wasInCall = false;

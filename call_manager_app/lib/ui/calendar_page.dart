@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../calendar/google_calendar_sync.dart';
 import '../core/call_decision.dart';
 import '../sip/sip_service.dart';
 
@@ -30,6 +31,8 @@ class CalendarPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: [
           _AvailabilityCard(sip: sip),
+          const SizedBox(height: 12),
+          _GoogleCalendarCard(google: sip.googleCalendar),
           const SizedBox(height: 24),
           Text("Aujourd'hui et à venir",
               style: Theme.of(context).textTheme.titleMedium),
@@ -41,17 +44,21 @@ class CalendarPage extends StatelessWidget {
               Card(
                 child: ListTile(
                   leading: Icon(
-                    Icons.event,
+                    rdv.fromGoogle ? Icons.event_note : Icons.event,
                     color: rdv == sip.currentAppointment ? Colors.orange : null,
                   ),
                   title: Text(rdv.title ?? 'Rendez-vous'),
                   subtitle: Text(_slot(rdv, now) +
+                      (rdv.fromGoogle ? ' · Google Calendar' : '') +
                       (rdv == sip.currentAppointment ? ' · en cours' : '')),
-                  trailing: IconButton(
-                    tooltip: 'Supprimer',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => sip.removeAppointment(rdv),
-                  ),
+                  // Un rendez-vous Google se modifie dans Google Calendar.
+                  trailing: rdv.fromGoogle
+                      ? null
+                      : IconButton(
+                          tooltip: 'Supprimer',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => sip.removeAppointment(rdv),
+                        ),
                 ),
               ),
         ],
@@ -69,6 +76,100 @@ String _slot(Appointment a, DateTime now) {
       : '${a.start.day.toString().padLeft(2, '0')}/'
           '${a.start.month.toString().padLeft(2, '0')} · ';
   return '$day${formatHour(a.start)} – ${formatHour(a.end)}';
+}
+
+/// Connexion à Google Calendar : l'utilisateur donne (ou retire) l'accès en
+/// lecture à son agenda ; ses rendez-vous s'ajoutent alors à la liste.
+class _GoogleCalendarCard extends StatelessWidget {
+  const _GoogleCalendarCard({required this.google});
+  final GoogleCalendarSync google;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (String text, Widget? action) = switch (google.status) {
+      GoogleCalendarStatus.notConfigured => (
+          'Non configuré : renseigner webClientId dans '
+              'lib/config/google_config.dart.',
+          null,
+        ),
+      GoogleCalendarStatus.disconnected => (
+          'Importez automatiquement vos rendez-vous Google : pendant '
+              'ceux-ci, les appels seront filtrés.',
+          FilledButton.icon(
+            onPressed: google.connect,
+            icon: const Icon(Icons.link),
+            label: const Text('Connecter Google Calendar'),
+          ),
+        ),
+      GoogleCalendarStatus.connecting => (
+          'Connexion en cours…',
+          const SizedBox.square(
+              dimension: 24, child: CircularProgressIndicator()),
+        ),
+      GoogleCalendarStatus.connected => (
+          '${google.eventCount} rendez-vous importé(s) · synchronisé à '
+              '${formatHour(google.lastSync!)}',
+          _connectedActions(),
+        ),
+      GoogleCalendarStatus.expired => (
+          "L'accès a expiré : reconnectez-vous pour continuer la synchro.",
+          FilledButton.icon(
+            onPressed: google.connect,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Se reconnecter'),
+          ),
+        ),
+      GoogleCalendarStatus.error => (
+          'Erreur : ${google.lastError}',
+          FilledButton.icon(
+            onPressed: google.connect,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Réessayer'),
+          ),
+        ),
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.event_note,
+                    color: google.isConnected ? Colors.blue : null),
+                const SizedBox(width: 12),
+                Text('Google Calendar', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                if (google.isConnected)
+                  const Icon(Icons.check_circle, color: Colors.green, size: 20),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(text),
+            if (action != null) ...[const SizedBox(height: 12), action],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _connectedActions() => Wrap(
+        spacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: google.sync,
+            icon: const Icon(Icons.sync),
+            label: const Text('Synchroniser'),
+          ),
+          TextButton(
+            onPressed: google.disconnect,
+            child: const Text('Déconnecter'),
+          ),
+        ],
+      );
 }
 
 class _AvailabilityCard extends StatelessWidget {

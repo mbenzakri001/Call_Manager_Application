@@ -5,11 +5,22 @@ enum ResponseMode { audio, sms }
 
 /// Un rendez-vous lu dans le calendrier.
 class Appointment {
-  const Appointment({this.title, required this.start, required this.end});
+  const Appointment({
+    this.title,
+    required this.start,
+    required this.end,
+    this.googleId,
+  });
 
   final String? title;
   final DateTime start;
   final DateTime end;
+
+  /// Identifiant de l'événement Google Calendar, ou null si le rendez-vous a
+  /// été saisi dans l'app.
+  final String? googleId;
+
+  bool get fromGoogle => googleId != null;
 }
 
 /// Résultat de l'analyse d'un appel entrant.

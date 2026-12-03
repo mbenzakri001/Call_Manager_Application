@@ -39,6 +39,26 @@ class DemoCalendar implements CalendarRepository {
 
   void remove(Appointment appointment) => appointments.remove(appointment);
 
+  /// Remplace tous les rendez-vous venus de Google Calendar par [fromGoogle]
+  /// (liste vide : on retire tout ce qui venait de Google).
+  void replaceGoogleAppointments(List<Appointment> fromGoogle) {
+    appointments
+      ..removeWhere((a) => a.fromGoogle)
+      ..addAll(fromGoogle.map(_withEarlyEnd))
+      ..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  /// Rendez-vous Google terminés plus tôt avec « Terminer maintenant » :
+  /// la synchro suivante ne doit pas les rallonger.
+  final Map<String, DateTime> _endedEarly = {};
+
+  Appointment _withEarlyEnd(Appointment a) {
+    final end = _endedEarly[a.googleId];
+    if (end == null || !end.isBefore(a.end)) return a;
+    return Appointment(
+        title: a.title, start: a.start, end: end, googleId: a.googleId);
+  }
+
   /// Démarre un rendez-vous maintenant, pour la durée indiquée.
   void startMeeting(Duration duration, {String title = 'Réunion'}) {
     final now = DateTime.now();
@@ -50,11 +70,13 @@ class DemoCalendar implements CalendarRepository {
     final now = DateTime.now();
     final current = appointmentAt(now);
     if (current == null) return;
+    if (current.googleId != null) _endedEarly[current.googleId!] = now;
     final i = appointments.indexOf(current);
     appointments[i] = Appointment(
       title: current.title,
       start: current.start,
       end: now,
+      googleId: current.googleId,
     );
   }
 
